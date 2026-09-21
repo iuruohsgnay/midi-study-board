@@ -1,0 +1,4 @@
+.sites-runtime/
+*.zip
+Thumbs.db
+.vercel/
