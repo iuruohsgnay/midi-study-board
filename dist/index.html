@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111827" />
+    <meta name="description" content="可视化 MIDI 合奏与分轨，支持钢琴播放、定位、倍速与循环练习。" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23111827'/%3E%3Cpath d='M14 16h8v32h-8zm14 0h8v32h-8zm14 0h8v32h-8z' fill='%23f8fafc'/%3E%3Cpath d='M20 16h7v19h-7zm14 0h7v19h-7z' fill='%23fb7185'/%3E%3C/svg%3E" />
+    <title>MIDI 学习看板</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="MIDI 学习看板首页">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>
+            <strong>MIDI 学习看板</strong>
+            <small>合奏 · 分轨 · 循环练习</small>
+          </span>
+        </a>
+        <div class="header-actions">
+          <button class="button secondary" id="importButton" type="button">＋ 导入歌曲</button>
+          <button class="icon-button" id="helpButton" type="button" aria-label="查看快捷键" title="快捷键">?</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="song-bar" aria-label="歌曲与视图选择">
+          <div class="song-copy">
+            <label for="songSelect">当前歌曲</label>
+            <div class="select-wrap">
+              <select id="songSelect" aria-label="选择歌曲"></select>
+            </div>
+            <p id="songMeta">正在读取 MIDI…</p>
+          </div>
+          <div class="view-switcher" id="viewSwitcher" role="tablist" aria-label="选择合奏或分轨"></div>
+        </section>
+
+        <section class="workspace" aria-label="MIDI 可视化与播放">
+          <div class="roll-card">
+            <div class="roll-toolbar">
+              <div>
+                <strong id="viewTitle">合奏</strong>
+                <span id="noteSummary">—</span>
+              </div>
+              <div class="zoom-control">
+                <label for="zoomRange">时间缩放</label>
+                <input id="zoomRange" type="range" min="24" max="92" step="4" value="44" />
+              </div>
+            </div>
+            <div class="roll-shell" id="rollShell">
+              <canvas class="keyboard-canvas" id="keyboardCanvas" role="application" tabindex="0" aria-label="可点击试听的钢琴键盘；使用上下方向键选音，空格试听"></canvas>
+              <div class="timeline-scroll" id="timelineScroll">
+                <canvas id="pianoRoll" role="img" aria-label="按时间排列的 MIDI 音符"></canvas>
+                <div class="empty-state" id="emptyState" hidden>这个视图中没有可播放的音符。</div>
+              </div>
+            </div>
+            <div class="legend" id="legend" aria-label="声部颜色说明"></div>
+          </div>
+
+          <aside class="mixer-card" aria-label="声部混音">
+            <div class="panel-heading">
+              <div>
+                <span class="eyebrow">声部</span>
+                <h2>听见每一层</h2>
+              </div>
+              <button class="text-button" id="resetMixer" type="button">全部恢复</button>
+            </div>
+            <div class="track-list" id="trackList"></div>
+          </aside>
+        </section>
+
+        <section class="transport-card" aria-label="播放控制">
+          <div class="transport-main">
+            <button class="play-button" id="playButton" type="button" aria-label="播放">
+              <span id="playIcon" aria-hidden="true">▶</span>
+            </button>
+            <button class="icon-button" id="stopButton" type="button" aria-label="停止并回到开头" title="停止">■</button>
+            <div class="seek-group">
+              <input id="seekRange" type="range" min="0" max="1" step="0.01" value="0" aria-label="播放进度" />
+              <div class="time-row"><span id="currentTime">0:00</span><span id="totalTime">0:00</span></div>
+            </div>
+          </div>
+          <div class="practice-controls">
+            <div class="speed-box">
+              <label for="speedSelect">速度</label>
+              <select id="speedSelect">
+                <option value="0.5">50%</option>
+                <option value="0.75">75%</option>
+                <option value="1" selected>100%</option>
+                <option value="1.25">125%</option>
+                <option value="1.5">150%</option>
+              </select>
+            </div>
+            <div class="loop-box" aria-label="AB 循环">
+              <button class="chip-button" id="setAButton" type="button">设为 A</button>
+              <button class="chip-button" id="setBButton" type="button">设为 B</button>
+              <button class="chip-button" id="loopButton" type="button" aria-pressed="false">循环关闭</button>
+              <span id="loopReadout">未设置循环</span>
+            </div>
+            <div class="volume-box">
+              <label for="masterVolume">音量</label>
+              <input id="masterVolume" type="range" min="0" max="1" step="0.01" value="0.72" />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>空格播放/暂停</span><span>← → 前后 5 秒</span><span>点击音符区定位</span>
+      </footer>
+    </div>
+
+    <dialog id="importDialog">
+      <form method="dialog" id="importForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">添加到这台设备</span>
+            <h2>导入一首新歌曲</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-intro">可选择合奏 MIDI，或导入 MusicXML 自动生成合奏和分轨。文件只在你的浏览器中处理和保存。</p>
+        <label class="field">歌曲名称<input id="importTitle" name="title" required placeholder="例如：练习曲 01" /></label>
+        <label class="file-field">
+          <span><strong>合奏 MIDI / MusicXML</strong><small>支持 .mid、.midi、.xml、.musicxml、.mxl</small></span>
+          <input id="combinedFile" type="file" accept=".mid,.midi,.xml,.musicxml,.mxl,audio/midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" required />
+        </label>
+        <label class="file-field">
+          <span><strong>现有分轨 MIDI</strong><small>导入 MIDI 时可多选；MusicXML 会自动拆分</small></span>
+          <input id="partFiles" type="file" accept=".mid,.midi,audio/midi" multiple />
+        </label>
+        <div class="dialog-error" id="importError" role="alert" hidden></div>
+        <div class="dialog-actions">
+          <button class="button secondary" value="cancel" type="button" id="cancelImport">取消</button>
+          <button class="button primary" value="default" type="submit">导入并打开</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="xmlDialog" class="xml-dialog">
+      <form method="dialog" id="xmlForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">MusicXML 转换确认</span>
+            <h2 id="xmlDialogTitle">检查自动分轨</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="关闭">×</button>
+        </div>
+        <div class="xml-summary" id="xmlSummary"></div>
+        <label class="field">分轨依据
+          <select id="splitStrategy">
+            <option value="auto">自动选择</option>
+            <option value="part">按乐谱 Part</option>
+            <option value="staff">按谱表 Staff</option>
+            <option value="voice">按 Voice</option>
+          </select>
+        </label>
+        <div class="mapping-heading"><strong>将生成的分轨版本</strong><span>取消勾选可只保留在合奏中</span></div>
+        <div class="mapping-list" id="mappingList"></div>
+        <div class="dialog-error" id="xmlError" role="alert" hidden></div>
+        <div class="dialog-actions">
+          <button class="button secondary" value="cancel" type="button" id="cancelXml">返回</button>
+          <button class="button primary" value="default" type="submit">生成并打开</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="helpDialog">
+      <div class="dialog-heading">
+        <div><span class="eyebrow">操作提示</span><h2>快捷键</h2></div>
+        <button class="icon-button" id="closeHelp" aria-label="关闭">×</button>
+      </div>
+      <dl class="shortcut-list">
+        <div><dt>空格</dt><dd>播放或暂停</dd></div>
+        <div><dt>← / →</dt><dd>后退或前进 5 秒</dd></div>
+        <div><dt>Home</dt><dd>回到开头</dd></div>
+      </dl>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="songs-data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "MIDI 学习看板",
+  "short_name": "MIDI 看板",
+  "description": "合奏与分轨 MIDI 的可视化练习工具",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8f7f2",
+  "theme_color": "#111827",
+  "lang": "zh-CN"
+}
